@@ -10,32 +10,37 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Extract project
-        run: unzip -q DarkRunnerAndroid_Project.zip -d project
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      - name: Extract project
+        run: unzip -q DarkRunnerAndroid_Project.zip -d project
+
+      - name: Align Kotlin JVM target
+        run: |
+          cat > "$RUNNER_TEMP/jvm8.gradle" <<'EOF'
+          allprojects {
+            tasks.configureEach { task ->
+              if (task.class.name.contains("KotlinCompile")) {
+                task.kotlinOptions.jvmTarget = "1.8"
+              }
+            }
+          }
+          EOF
+
       - name: Build APK
         run: |
-          SETTINGS=$(find project -name settings.gradle -o -name settings.gradle.kts | head -n 1)
-          if [ -z "$SETTINGS" ]; then
-            echo "Gradle settings file not found"
-            exit 1
-          fi
+          SETTINGS=$(find project \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
           cd "$(dirname "$SETTINGS")"
-          gradle assembleDebug
+          gradle -I "$RUNNER_TEMP/jvm8.gradle" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -43,4 +48,3 @@ jobs:
           name: DARK-RUNNER-APK
           path: project/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
