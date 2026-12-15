@@ -4,15 +4,13 @@ name: Build DARK RUNNER APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Download project
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -21,20 +19,23 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Extract ZIP
-        run: |
-          unzip -q DarkRunnerAndroid_Project.zip -d project
+      - name: Extract project
+        run: unzip -q DarkRunnerAndroid_Project.zip -d project
 
-      - name: Find and build APK
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
         run: |
-          GRADLEW=$(find project -name gradlew -type f | head -n 1)
-          if [ -z "$GRADLEW" ]; then
-            echo "gradlew not found"
+          SETTINGS=$(find project -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "Gradle settings file not found"
             exit 1
           fi
-          cd "$(dirname "$GRADLEW")"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          cd "$(dirname "$SETTINGS")"
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -42,3 +43,4 @@ jobs:
           name: DARK-RUNNER-APK
           path: project/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
